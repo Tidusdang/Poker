@@ -893,7 +893,7 @@ details.why[open] summary::before { content: "▾ "; }
     const hud = $('hud');
     for (const p of game.players) {
       const bl = document.createElement('div'); bl.className = 'betlab'; bl.hidden = true; hud.appendChild(bl); betLabs[p.id] = bl;
-      S.attach(bl, S.anchor('bet', p.id), 22);
+      S.attach(bl, S.anchor('bet', p.id), 22, 'dodge');
       if (p.human) { plates[p.id] = $('mePlate'); continue; }
       const el = document.createElement('div'); el.className = 'plate';
       el.innerHTML = '<div class="pl-top"><span class="pl-name"></span><span class="pl-stack"></span></div><div class="pl-sub"></div>';
@@ -902,6 +902,7 @@ details.why[open] summary::before { content: "▾ "; }
       S.attach(el, S.anchor('plate', p.id), 50, 'bottom');
     }
     S.attach($('potLab'), S.anchor('pot'), 34);
+    S.keepClear($('mePlate')); S.keepClear($('bubble')); S.keepClear($('banner'));
   }
 
   const keyOf = (c) => game.handNo + ':' + c;

@@ -792,15 +792,60 @@
 
     /* ---------- nhãn DOM bám theo vật thể ---------- */
     const labels = [];
+    const fixedEls = [];        // phần tử đặt bằng CSS (bảng tên của bạn, lời dealer) mà nhãn né cũng phải tránh
     const lv = new V3();
+    // các bước dịch để né, gần trước xa sau: vòng tròn cách nhau 4px, mỗi vòng 16 hướng
+    const DODGE = [[0, 0]];
+    for (let r = 4; r <= 88; r += 4) for (let k = 0; k < 16; k++) DODGE.push([Math.cos(k * Math.PI / 8) * r, Math.sin(k * Math.PI / 8) * r]);
     function positionLabels(w, h) {
+      const boxes = [];         // chỗ đã có nhãn khác: [trái, trên, phải, dưới]
       for (const L of labels) {
         lv.copy(L.pos).project(camera);
         const x = (lv.x * 0.5 + 0.5) * w, y = (-lv.y * 0.5 + 0.5) * h;
         // giữ trọn nhãn trong khung: bảng tên rộng hẹp tùy chữ nên lấy theo bề rộng thật
         const half = L.clamp ? Math.min(w / 2, Math.max(L.clamp, L.el.offsetWidth / 2 + 3)) : 0;
         const cx = L.clamp ? Math.max(half, Math.min(w - half, x)) : x;
+        L.cx = cx; L.cy = y;
+        if (L.dodge) continue;
         L.el.style.transform = `translate(-50%, ${L.align === 'bottom' ? '-100%' : '-50%'}) translate(${cx.toFixed(1)}px, ${y.toFixed(1)}px)`;
+        const bw = L.el.offsetWidth, bh = L.el.offsetHeight, top = L.align === 'bottom' ? y - bh : y - bh / 2;
+        if (bw) boxes.push([cx - bw / 2, top, cx + bw / 2, top + bh]);
+      }
+      // xếp từ trái sang phải: nhiều nhà cùng tố thì nhãn đứng thành hàng đúng thứ tự chip, không dạt sang chỗ nhà khác
+      const dodgers = labels.filter((L) => L.dodge && L.el.offsetWidth).sort((a, b) => a.cx - b.cx);
+      if (!dodgers.length) return;
+      for (const el of fixedEls) {
+        if (!el.offsetWidth) continue;
+        const o = el.offsetParent.getBoundingClientRect(), b = el.getBoundingClientRect();
+        boxes.push([b.left - o.left, b.top - o.top, b.right - o.left, b.bottom - o.top]);
+      }
+      // nhãn tiền tố: giữ đúng chỗ chip nếu trống, chạm nhãn khác thì dịch sang chỗ trống gần nhất
+      for (const L of dodgers) {
+        const hw = L.el.offsetWidth / 2, hh = L.el.offsetHeight / 2;
+        let px = L.cx, py = L.cy, least = Infinity;
+        // diện tích bị che nếu đặt nhãn ở (x, y), chừa lề gap quanh nhãn
+        const cover = (x, y, gap) => {
+          let a = 0;
+          for (const b of boxes) {
+            const ox = Math.min(x + hw + gap, b[2]) - Math.max(x - hw - gap, b[0]), oy = Math.min(y + hh + gap, b[3]) - Math.max(y - hh - gap, b[1]);
+            if (ox > 0 && oy > 0) a += ox * oy;
+          }
+          return a;
+        };
+        // lần 1 chừa lề 2px, lần 2 cho sát nhau; vẫn không có chỗ trống thì lấy chỗ che ít nhất
+        for (const gap of [2, 0]) {
+          for (const [dx, dy] of DODGE) {
+            const x = L.cx + dx, y = L.cy + dy;
+            if (x - hw < 2 || x + hw > w - 2 || y - hh < 2 || y + hh > h - 2) continue;
+            const a = cover(x, y, gap);
+            if (a < least - 0.5) { least = a; px = x; py = y; }
+            if (a === 0) break;
+          }
+          if (least === 0) break;
+          least = Infinity;
+        }
+        L.el.style.transform = `translate(-50%, -50%) translate(${px.toFixed(1)}px, ${py.toFixed(1)}px)`;
+        boxes.push([px - hw, py - hh, px + hw, py + hh]);
       }
     }
 
@@ -850,8 +895,10 @@
         if (kind === 'bet') return seats[seat].betLab;
         return seats[seat].platePos;
       },
-      attach(el, pos, clamp, align) { labels.push({ el, pos, clamp: clamp || 0, align: align || '' }); },
-      detachAll() { labels.length = 0; },
+      // align 'dodge': nhãn tự né các nhãn khác và các phần tử đã khai báo bằng keepClear()
+      attach(el, pos, clamp, align) { labels.push({ el, pos, clamp: clamp || 0, align: align || '', dodge: align === 'dodge' }); },
+      keepClear(el) { fixedEls.push(el); },
+      detachAll() { labels.length = 0; fixedEls.length = 0; },
 
       reset() {
         tweens.length = 0;
