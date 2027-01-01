@@ -797,7 +797,9 @@
       for (const L of labels) {
         lv.copy(L.pos).project(camera);
         const x = (lv.x * 0.5 + 0.5) * w, y = (-lv.y * 0.5 + 0.5) * h;
-        const cx = L.clamp ? Math.max(L.clamp, Math.min(w - L.clamp, x)) : x;
+        // giữ trọn nhãn trong khung: bảng tên rộng hẹp tùy chữ nên lấy theo bề rộng thật
+        const half = L.clamp ? Math.min(w / 2, Math.max(L.clamp, L.el.offsetWidth / 2 + 3)) : 0;
+        const cx = L.clamp ? Math.max(half, Math.min(w - half, x)) : x;
         L.el.style.transform = `translate(-50%, ${L.align === 'bottom' ? '-100%' : '-50%'}) translate(${cx.toFixed(1)}px, ${y.toFixed(1)}px)`;
       }
     }

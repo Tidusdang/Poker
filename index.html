@@ -1,4 +1,5 @@
 <title>Xì Tố 24 Lá</title>
+<meta name="claude:search" content="Bàn chơi xì tố 24 lá (9 đến A) để luyện tập với ba đối thủ máy: nặn bài, tố, theo, úp bỏ, có huấn luyện viên chấm từng quyết định. Bàn 3D màu son, dealer và người chơi ngồi quanh bàn. Mục Kinh nghiệm có bảng tỉ lệ thắng và cách đoán lá tẩy. Còn gọi là game bài stud poker 24 lá, game luyện xì tố.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1395,8 +1396,9 @@ details.why[open] summary::before { content: "▾ "; }
     if (game.phase === 'done') {
       if (!ui.resultsShown) return game.results.byFold ? 'Không ai theo.' : 'Mời lật bài.';
       const pts = game.results.pots;
-      const w = game.players[pts[pts.length - 1].winners[0]];
-      const tail = me.stack <= 0 ? ' Bạn đã hết chip trên bàn.' : '';
+      const w = game.players[pts[0].winners[0]];          // hũ chính: người có bài lớn nhất bàn
+      const side = [...new Set(pts.slice(1).map((pt) => pt.winners[0]))].filter((id) => id !== w.id).map((id) => game.players[id].name);
+      const tail = (side.length ? ` Hũ phụ: ${side.join(', ')}.` : '') + (me.stack <= 0 ? ' Bạn đã hết chip trên bàn.' : '');
       return (game.results.byFold ? `${w.name} ăn hũ, không ai theo.` : `${w.name} thắng với ${X.describe(w.cards)}.`) + tail;
     }
     if (ui.squeezing) return 'Mời bạn nặn bài.';

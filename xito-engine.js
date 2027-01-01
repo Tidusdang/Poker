@@ -507,7 +507,7 @@
       return best;
     }
 
-    // tìm người phải hành động tiếp theo (theo chiều kim đồng hồ)
+    // tìm người phải hành động tiếp theo (theo chiều lượt đi: this.dir)
     nextFrom(i, inclusive) {
       const n = this.players.length;
       for (let k = inclusive ? 0 : 1; k <= n; k++) {
@@ -601,6 +601,11 @@
       const S = this.strength;
       const scores = {};
       for (const p of live) { p.revealed = true; scores[p.id] = scoreOf(p.cards, S); }
+      // Phần cược không ai theo tới (nhà khác tất tay ít chip hơn) là tiền của chính người đó: trả lại, không tính là hũ
+      let refund = null;
+      const lead = live.reduce((a, p) => (p.committed > a.committed ? p : a));
+      const over = lead.committed - Math.max(0, ...this.players.filter((p) => p !== lead).map((p) => p.committed));
+      if (over > 0) { lead.committed -= over; lead.stack += over; refund = { id: lead.id, amount: over }; }
       const c = this.players.map((p) => p.committed);
       const levels = [...new Set(live.map((p) => p.committed))].sort((a, b) => a - b);
       const pots = [];
@@ -619,9 +624,10 @@
       for (const id in won) this.players[id].stack += won[id];
       this.lastWinner = pots.length ? pots[0].winners[0] : live[0].id;     // người có bài lớn nhất bàn
       this.phase = 'done'; this.toAct = -1;
-      this.results = { byFold: false, pots, net: this.netOf(won), hands: Object.fromEntries(live.map((p) => [p.id, describe(p.cards)])) };
+      this.results = { byFold: false, pots, refund, net: this.netOf(won), hands: Object.fromEntries(live.map((p) => [p.id, describe(p.cards)])) };
       this.gather();
       this.emit('Lật bài: ' + live.map((p) => `${p.name} ${describe(p.cards)}`).join(' · '), 'street');
+      if (refund) this.emit(`Trả lại ${refund.amount} cho ${lead.name}: phần cược không ai theo tới`);
       pots.forEach((pt, k) => {
         const w = this.players[pt.winners[0]];
         this.emit(`${w.name} ăn ${pots.length > 1 ? (k === 0 ? 'hũ chính' : 'hũ phụ') + ' ' : ''}${pt.amount} với ${describe(w.cards)}`, 'win');

@@ -116,6 +116,34 @@ console.log('Tất cả test đều qua');
   console.log('Luật rút bài: OK');
 }
 
+// tất tay lệch chip: phần không ai theo tới được trả lại, không thành "hũ" của người thua
+{
+  let seed = 99; const rng = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+  const g = new X.Game({ players: [0, 1, 2].map((i) => ({ name: 'P' + i, stack: 1000, style: 'sly' })), ante: 10, rng });
+  let refunds = 0, side = 0;
+  for (let h = 0; h < 3000; h++) {
+    g.players.forEach((p) => (p.stack = 100 + ((rng() * 900) | 0)));
+    const before = g.players.map((p) => p.stack), T = before.reduce((a, b) => a + b);
+    g.startHand();
+    while (g.phase !== 'done') {
+      if (g.phase === 'between') { g.proceed(); continue; }
+      const L = g.legal(g.toAct), r = rng();
+      g.act(g.toAct, r < 0.3 && L.canRaise ? 'raise' : r < 0.9 ? 'call' : 'fold', L.maxRaiseTo);
+    }
+    assert.strictEqual(g.players.reduce((s, p) => s + p.stack, 0), T, 'bảo toàn chip');
+    g.players.forEach((p, i) => assert.strictEqual(p.stack - before[i], g.results.net[i], 'lời lỗ khớp với chip'));
+    if (g.results.byFold) continue;
+    const live = g.live(), best = live.reduce((a, p) => (X.scoreOf(p.cards, S) > X.scoreOf(a.cards, S) ? p : a));
+    assert.strictEqual(g.results.pots[0].winners[0], best.id, 'hũ chính thuộc người có bài lớn nhất');
+    assert.strictEqual(g.lastWinner, best.id, 'người đó cũng là người thắng ván (rút cuối ván sau)');
+    for (const pt of g.results.pots) if (pt.eligible.length === 1) assert(g.players.some((p) => p.folded && p.committed > 0), 'hũ một người chỉ có khi còn tiền của người đã bỏ');
+    if (g.results.refund) { refunds++; assert(g.results.refund.amount > 0); }
+    if (g.results.pots.length > 1) side++;
+  }
+  assert(refunds > 100 && side > 100);
+  console.log(`Tất tay lệch chip: OK (${refunds} lần trả lại, ${side} ván có hũ phụ)`);
+}
+
 // xào bài như ngoài đời: mọi kiểu xào đều cho ra đủ 24 lá, không mất/trùng lá; bài mang sang ván sau
 {
   const rng = () => Math.random();
