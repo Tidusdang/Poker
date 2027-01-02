@@ -385,6 +385,7 @@
       this.shuffleMode = shuffleMode;
       this.prevOrder = null;      // thứ tự bộ bài gom lại sau ván trước (lá trên cùng trước)
       this.prevGather = null;     // các khối bài theo nhà của ván trước, để huấn luyện viên nhắc
+      this.prevPublic = 0; this.prevHoles = {}; this.trace = null;
       this.foldOrder = [];
       this.dir = dir;             // chiều đi lượt: -1 ngược chiều kim đồng hồ
       this.lastWinner = null;     // ghế thắng ván trước (người ngồi sau họ rút đầu ván này)
@@ -416,6 +417,8 @@
       this.handNo++;
       const realistic = this.shuffleMode !== 'perfect' && this.prevOrder;
       this.deck = shuffleBy(this.prevOrder, this.shuffleMode, this.rng);
+      // Dấu vết ván trước để dự đoán (xito-predict.js): xấp bài gom lại, kiểu xào, và ai đã thấy những lá nào trong xấp
+      this.trace = realistic ? { mode: this.shuffleMode, order: this.prevOrder, pub: this.prevPublic, holes: this.prevHoles } : null;
       this.dealtFrom = this.deck.slice();
       this.foldOrder = [];
       this.results = null;
@@ -639,6 +642,9 @@
       const rest = this.players.filter((p) => !p.out && !p.folded);
       const blocks = [...folded, ...rest].map((p) => ({ id: p.id, name: p.name, cards: drawnOrder(p.cards) }));
       this.prevGather = blocks;
+      // lá cả bàn đã thấy: lá ngửa của mọi nhà và lá tẩy đã lật; lá tẩy chưa lật thì chỉ chủ nhân biết
+      this.prevPublic = 0; this.prevHoles = {};
+      for (const p of this.players) p.cards.forEach((c, k) => { if (k > 0 || p.revealed) this.prevPublic |= 1 << c; if (k === 0) this.prevHoles[p.id] = c; });
       this.prevOrder = collect(blocks.map((b) => b.cards), this.deck.slice());
     }
 

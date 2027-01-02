@@ -280,3 +280,47 @@ console.log('Tất cả test đều qua');
   assert(sh.cutonly.next > 0.99 && sh.perfect.next < 0.15, 'chỉ kinh thì thứ tự giữ nguyên, trộn kỹ thì không');
   console.log(`Đoán lá tẩy và người lão luyện: OK (${checked} quyết định)`);
 }
+
+// dự đoán lá tẩy và lá sắp rút: chỉ dùng những gì người xem đã thấy, là phân phối xác suất, và đúng lượt rút
+{
+  const P = require('../xito-predict.js'), S = require('../xito-sim.js');
+  const rng = S.mulberry32(21);
+  const g = new X.Game({ players: [{ name: 'Bạn', human: true, style: 'coach', stack: 1000 }, { name: 'Anh Ba', style: 'pro', stack: 1000 },
+    { name: 'Chị Tư', style: 'loose', stack: 1000 }, { name: 'Bác Sáu', style: 'sly', stack: 1000 }], ante: 10, rng, shuffleMode: 'real3', reads: true });
+  g.readAll = true;
+  let seen = 0, traced = 0, turns = 0;
+  const close1 = (top) => assert(Math.abs(top.reduce((a, o) => a + o.p, 0) - 1) < 0.01, 'phần trăm các số phải cộng lại bằng 1');
+  for (let h = 0; h < 30; h++) {
+    for (const p of g.players) p.stack = 1000;
+    g.startHand();
+    while (g.phase !== 'done') {
+      const r = P.predict(g, 0), key = JSON.stringify(r);
+      // tráo mọi lá bạn chưa thấy (tẩy của đối thủ, lá chưa chia, lá tẩy ván trước chưa lật): dự đoán phải y nguyên
+      const holes = g.players.map((p) => p.cards[0]), deck = g.deck.slice(), log = g.dealLog.map((d) => d.card), tr = g.trace;
+      const pool = X.shuffle([...holes.slice(1), ...deck], rng);
+      g.players.forEach((p, i) => { if (i) p.cards[0] = pool.pop(); }); g.deck = pool;
+      g.dealLog.forEach((d) => { if (d.k === 0 && d.id) d.card = g.players[d.id].cards[0]; });
+      if (tr) { const hid = (c) => !((tr.pub >> c) & 1) && tr.holes[0] !== c, mix = X.shuffle(tr.order.filter(hid), rng); let k = 0; g.trace = { ...tr, order: tr.order.map((c) => (hid(c) ? mix[k++] : c)) }; traced++; }
+      assert.strictEqual(JSON.stringify(P.predict(g, 0)), key, 'dự đoán không được phụ thuộc lá bạn chưa thấy');
+      g.players.forEach((p, i) => (p.cards[0] = holes[i])); g.deck = deck; g.dealLog.forEach((d, i) => (d.card = log[i])); g.trace = tr;
+      const gone = [0, 0, 0, 0, 0, 0]; g.players.forEach((p) => p.cards.forEach((c, k) => { if (k || !p.id) gone[X.rankOf(c)]++; }));
+      for (const p of g.live()) {
+        const o = r.seats[p.id];
+        if (p.id) { close1(o.hole.top); assert(o.hole.top.every((x) => gone[x.rank] < 4), 'số đã lộ đủ 4 lá thì không thể là tẩy'); } else assert.strictEqual(o.hole, null);
+        if (g.street < 5) { close1(o.next.top); assert(o.next.pair >= 0 && o.next.pair <= 1.0001 && o.next.better <= 1.0001);
+          // lên hạng được hay không phải khớp với việc còn lá nào giúp mình chưa lộ
+          if (!p.id) { const shown = new Set(g.players.flatMap((q) => q.cards.filter((c, k) => k || !q.id))), cat = X.classify(p.cards).cat; const any = X.newDeck().some((c) => !shown.has(c) && X.classify([...p.cards, c]).cat > cat); assert.strictEqual(o.next.better > 0, any, 'khả năng lên hạng'); } } else assert.strictEqual(o.next, null);
+      }
+      seen++;
+      if (g.phase === 'between') {
+        const n0 = g.dealLog.length, st = g.street; g.proceed();
+        if (st < 5) { assert.deepStrictEqual(g.dealLog.slice(n0).map((d) => d.id), r.order, 'đúng thứ tự rút của vòng tới'); turns++; }
+        continue;
+      }
+      const a = X.botDecide(g, g.toAct, rng); g.act(g.toAct, a.type, a.raiseTo);
+    }
+    assert.strictEqual(P.predict(g, 0), null, 'ván xong thì không dự đoán nữa');
+  }
+  assert(traced > 50 && turns > 10);
+  console.log(`Dự đoán lá bài: OK (${seen} lần dự đoán, ${turns} vòng rút)`);
+}

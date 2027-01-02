@@ -387,6 +387,26 @@ button, .card, .seg span, .rule-opt { touch-action: manipulation; }
 .pl-sub:empty { display: none; }
 .pl-sub .showing { font-size: 11px; }
 .pl-sub .tag { font-size: 10px; padding: 1px 6px; }
+/* Dự đoán: lá tẩy (nền đỏ như lưng bài) và lá sắp rút (viền đứt, chưa có thật) */
+.pl-guess { display: flex; gap: 7px; justify-content: center; align-items: center; white-space: nowrap; font-size: 10px; line-height: 15px; color: #c9b8a4; }
+.pl-guess:empty { display: none; }
+/* Có thêm dòng dự đoán: nhãn hành động lên cùng dòng tên nếu đủ chỗ, để bảng không cao lên che mặt người chơi */
+.plate.guessing:not(.side) { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 5px; row-gap: 1px; }
+.plate.guessing:not(.side) .pl-guess { flex: 0 0 100%; }
+/* Nhà ngồi cạnh bàn: bài nằm ngay bên phải bảng tên, nên bảng phải hẹp để không che lá ngửa */
+.hud > .plate.side { max-width: 102px; padding-left: 5px; padding-right: 5px; }
+.plate.side .pl-guess { gap: 5px; }
+.plate.side .pl-guess .w { display: none; }
+.pl-guess b, .pred-t b { font-family: var(--mono); font-weight: 500; color: var(--eggshell); font-variant-numeric: tabular-nums; }
+.mc { display: inline-block; min-width: 14px; padding: 0 2px; margin: 0 2px; border-radius: 3px; font-family: var(--mono); font-style: normal; font-weight: 600; font-size: 10px; line-height: 13px; text-align: center; color: var(--eggshell); border: 1px solid var(--cinnabar); background: var(--cinnabar-deep); }
+.mc.next { background: transparent; border: 1px dashed var(--gold); color: var(--gold); }
+.pred-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.pred-t th { text-align: left; font-weight: 500; font-size: 11px; color: var(--muted); padding: 4px 4px 4px 0; border-bottom: 1px solid var(--line); }
+.pred-t td { padding: 5px 4px 5px 0; border-bottom: 1px solid #2f1a14; vertical-align: top; line-height: 1.7; }
+.pred-t td small { display: block; color: var(--muted); font-size: 11px; line-height: 1.35; }
+.pred-t td:first-child { white-space: nowrap; }
+.pred-t .g1 { display: inline-block; white-space: nowrap; margin-right: 4px; font-size: 11.5px; }
+.pred-t .mc { margin: 0 2px 0 0; }
 .hud > .plate.meplate { left: 50%; top: auto; bottom: 5px; transform: translateX(-50%); max-width: 96%; flex-direction: row; gap: 8px; padding: 3px 12px; white-space: nowrap; }
 .meplate .pl-sub { flex-wrap: nowrap; overflow: hidden; }
 /* Kết quả lật bài nằm gọn một dòng ở dải trên cùng, không che mặt dealer */
@@ -567,6 +587,11 @@ details.why[open] summary::before { content: "▾ "; }
       <label class="rule-opt"><input type="radio" name="squeeze" id="sqAll" value="all"><span>Mọi lá của bạn</span></label>
     </fieldset>
     <fieldset>
+      <legend>Dự đoán lá bài</legend>
+      <label class="rule-opt"><input type="radio" name="predict" id="pdOn" value="on" checked><span>Hiện cạnh bài<small>Lá tẩy của đối thủ và lá sắp rút, từ vòng tố đầu</small></span></label>
+      <label class="rule-opt"><input type="radio" name="predict" id="pdOff" value="off"><span>Tắt<small>Để tự đoán</small></span></label>
+    </fieldset>
+    <fieldset>
       <legend>Dealer và người chơi</legend>
       <label class="rule-opt"><input type="radio" name="dealer" id="dlPhoto" value="photo" checked><span>Ảnh người thật<small>Giống thật, đứng yên</small></span></label>
       <label class="rule-opt"><input type="radio" name="dealer" id="dl3d" value="3d"><span>Hình khối 3D<small>Cách điệu, tay cử động</small></span></label>
@@ -642,6 +667,10 @@ details.why[open] summary::before { content: "▾ "; }
           <label class="toggle"><input type="checkbox" id="showHints" checked> Hiện gợi ý trước</label>
         </div>
         <div id="analysis"></div>
+      </div>
+      <div class="card-panel">
+        <div class="panel-h"><h2>Dự đoán lá bài</h2></div>
+        <div id="pred"></div>
       </div>
       <div class="card-panel">
         <div class="panel-h"><h2 id="memTitle">Ghi nhớ ván trước</h2></div>
@@ -802,6 +831,8 @@ details.why[open] summary::before { content: "▾ "; }
 <script src="xito-sim.js"></script>
 <script src="xito-lab-data.js"></script>
 <script src="xito-tay-data.js"></script>
+<script src="xito-predict-data.js"></script>
+<script src="xito-predict.js"></script>
 <script>
 (function () {
   'use strict';
@@ -844,7 +875,7 @@ details.why[open] summary::before { content: "▾ "; }
   let cfg = Object.assign({ players: 4, ante: 10, stack: 1000, rules: 'standard', shuffle: 'real3' }, store.get('cfg', {}));
   const LAB = window.XitoLabData || null;
   let whyOpen = store.get('whyOpen', false);
-  let fx = Object.assign({ squeeze: 'last', speed: 'normal', sound: false, dealer: 'photo' }, store.get('fx', {}));
+  let fx = Object.assign({ squeeze: 'last', speed: 'normal', sound: false, dealer: 'photo', predict: 'on' }, store.get('fx', {}));
   let stats = Object.assign({ hands: 0, won: 0, net: 0, decisions: 0, good: 0 }, store.get('stats', {}));
   let game, ui, analysis = null, lastFeedback = null, gameId = 0, raiseTo = 0;
 
@@ -864,7 +895,7 @@ details.why[open] summary::before { content: "▾ "; }
 
   function freshUi() {
     return { dealt: new Set(), revealed: new Set(), toSqueeze: new Set(), holeSeen: false,
-      hidePayout: false, resultsShown: false, best: new Set(), squeezing: false, dealing: new Set(), folded: new Set(), busy: false, shuffling: false, dealPos: 0, drawNote: '' };
+      hidePayout: false, resultsShown: false, best: new Set(), squeezing: false, dealing: new Set(), folded: new Set(), busy: false, shuffling: false, dealPos: 0, drawNote: '', pred: null, predSig: '' };
   }
 
   /* ---------------- sảnh, phòng, kho chip ---------------- */
@@ -895,8 +926,8 @@ details.why[open] summary::before { content: "▾ "; }
       const bl = document.createElement('div'); bl.className = 'betlab'; bl.hidden = true; hud.appendChild(bl); betLabs[p.id] = bl;
       S.attach(bl, S.anchor('bet', p.id), 22, 'dodge');
       if (p.human) { plates[p.id] = $('mePlate'); continue; }
-      const el = document.createElement('div'); el.className = 'plate';
-      el.innerHTML = '<div class="pl-top"><span class="pl-name"></span><span class="pl-stack"></span></div><div class="pl-sub"></div>';
+      const el = document.createElement('div'); el.className = 'plate' + (game.players.length === 4 && p.id === 1 ? ' side' : '');
+      el.innerHTML = '<div class="pl-top"><span class="pl-name"></span><span class="pl-stack"></span></div><div class="pl-sub"></div><div class="pl-guess"></div>';
       el.querySelector('.pl-name').textContent = p.name;
       hud.appendChild(el); plates[p.id] = el;
       S.attach(el, S.anchor('plate', p.id), 50, 'bottom');
@@ -1003,8 +1034,10 @@ details.why[open] summary::before { content: "▾ "; }
   function handLayout() {
     const W = hand.cv.clientWidth, H = hand.cv.clientHeight, n = hand.items.length;
     const ch = Math.min(H - 30, 200), cw = ch / 1.4;
-    const sp = n > 1 ? Math.min(cw * 0.7, (W - 24 - cw) / (n - 1)) : 0;
-    return { W, H, cw, ch, sp, x0: (W - (cw + (n - 1) * sp)) / 2, y0: (H - ch) / 2 - 4 };
+    const gw = hand.ghost ? Math.max(62, cw * 0.84) : 0, gap = gw ? 9 : 0;      // chỗ cho lá sắp rút (dự đoán) bên phải bài thật
+    const sp = n > 1 ? Math.min(cw * 0.7, (W - 20 - cw - gw - gap) / (n - 1)) : 0;
+    const x0 = (W - (cw + (n - 1) * sp + gw + gap)) / 2;
+    return { W, H, cw, ch, sp, x0, y0: (H - ch) / 2 - 4, gw, gx: x0 + cw + (n - 1) * sp + gap };
   }
   function syncHand() {
     const me = game && game.players[0];
@@ -1020,6 +1053,9 @@ details.why[open] summary::before { content: "▾ "; }
     else if (items.some((it) => !it.up && ui.toSqueeze.has(it.key))) hint = 'Lá vừa chia đang chờ bạn nặn.';
     else if (items.some((it) => !it.up)) hint = 'Nhấn giữ lá úp trên bàn để xem.';
     else if (items.length) hint = X.describe(items.map((it) => it.c));
+    const mine = ui && ui.pred && me && !me.folded ? ui.pred.seats[0] : null;
+    hand.ghost = mine && mine.next && items.length ? mine.next : null;
+    if (hand.ghost) hint += ` · ${X.pct(hand.ghost.better)} lên hạng ở lá tới`;
     $('handHint').textContent = hint;
     drawHand();
   }
@@ -1048,9 +1084,26 @@ details.why[open] summary::before { content: "▾ "; }
       }
     });
     hctx.globalAlpha = 1;
+    if (hand.ghost) drawGhost(L);
+  }
+  // Lá sắp rút của bạn: khung viền đứt (chưa có thật), số dễ ra nhất to ở trên, hai số kế bên dưới
+  function drawGhost(L) {
+    const x = L.gx, y = L.y0, w = L.gw, h = L.ch, r = 8, t = hand.ghost.top, cx = x + w / 2;
+    hctx.save();
+    hctx.beginPath(); hctx.moveTo(x + r, y); hctx.arcTo(x + w, y, x + w, y + h, r); hctx.arcTo(x + w, y + h, x, y + h, r); hctx.arcTo(x, y + h, x, y, r); hctx.arcTo(x, y, x + w, y, r); hctx.closePath();
+    hctx.fillStyle = 'rgba(210,170,85,0.07)'; hctx.fill();
+    hctx.setLineDash([5, 4]); hctx.lineWidth = 1.2; hctx.strokeStyle = 'rgba(210,170,85,0.75)'; hctx.stroke(); hctx.setLineDash([]);
+    hctx.textAlign = 'center'; hctx.textBaseline = 'alphabetic';
+    const small = Math.max(10, Math.min(12, h * 0.1)), big = h * 0.27;
+    hctx.fillStyle = '#c9b8a4'; hctx.font = `500 ${small}px "Be Vietnam Pro", sans-serif`; hctx.fillText('Lá tới', cx, y + h * 0.15);
+    hctx.fillStyle = '#f1e7d0'; hctx.font = `600 ${big}px Cormorant, serif`; hctx.fillText(X.RANKS[t[0].rank], cx, y + h * 0.4);      // số kiểu cổ (9) có chân dài, chừa chỗ bên dưới
+    hctx.fillStyle = '#d2aa55'; hctx.font = `600 ${small + 2}px "IBM Plex Mono", monospace`; hctx.fillText(X.pct(t[0].p), cx, y + h * 0.6);
+    hctx.fillStyle = '#c9b8a4'; hctx.font = `500 ${small}px "IBM Plex Mono", monospace`;
+    t.slice(1, 3).forEach((o, i) => hctx.fillText(`${X.RANKS[o.rank]} ${X.pct(o.p)}`, cx, y + h * (0.77 + i * 0.14)));
+    hctx.restore();
   }
   if (window.ResizeObserver) new ResizeObserver(() => drawHand()).observe(hand.cv);
-  function resetHand() { hand.items = []; drawHand(); }
+  function resetHand() { hand.items = []; hand.ghost = null; drawHand(); }
 
   /* ---------------- nặn bài: lá mở to giữa màn hình, kéo từ mép để nặn ---------------- */
   async function runSqueezes(gid) {
@@ -1334,6 +1387,7 @@ details.why[open] summary::before { content: "▾ "; }
   /* ---------------- render ---------------- */
   function render() {
     if (!game) return;
+    updatePred();
     for (const p of game.players) renderSeat(p);
     const pot = game.phase === 'done'
       ? (ui.resultsShown ? 0 : game.results.pots.reduce((s, p) => s + p.amount, 0))
@@ -1348,6 +1402,7 @@ details.why[open] summary::before { content: "▾ "; }
     renderActions();
     renderCoachStrip();
     renderAnalysis();
+    renderPred();
     renderMemory();
     renderDist();
     renderStats();
@@ -1386,6 +1441,13 @@ details.why[open] summary::before { content: "▾ "; }
       tags.push(`<span class="net ${n > 0 ? 'plus' : n < 0 ? 'minus' : ''}">${n > 0 ? '+' : ''}${fmt(n)}</span>`);
     }
     el.querySelector('.pl-sub').innerHTML = (showing ? `<span class="showing">${showing}</span>` : '') + tags.join('');
+    const gs = el.querySelector('.pl-guess');
+    if (gs) {
+      const g = ui.pred && !p.folded && !ui.revealed.has(p.id) ? ui.pred.seats[p.id] : null;
+      const one = (w, cls, o) => `<span><span class="w">${w}</span><i class="mc ${cls}">${X.RANKS[o.rank]}</i><b>${X.pct(o.p)}</b></span>`;
+      const h = g && g.hole && g.hole.top.length ? one('tẩy', '', g.hole.top[0]) + (g.next && g.next.top.length ? one('tới', 'next', g.next.top[0]) : '') : '';
+      if (gs.dataset.h !== h) { gs.dataset.h = h; gs.innerHTML = h; el.classList.toggle('guessing', !!h); }
+    }
     const bl = betLabs[p.id];
     if (bl) { const show = p.bet > 0 && game.phase === 'betting' && !ui.shuffling; bl.hidden = !show; if (show) bl.textContent = fmt(p.bet); }
   }
@@ -1600,7 +1662,12 @@ details.why[open] summary::before { content: "▾ "; }
       const top = g.byRank.map((pr, r) => ({ pr, r })).sort((x, y) => y.pr - x.pr).slice(0, 2).filter((x) => x.pr >= 0.15);
       return `. Đoán tẩy: ${top.map((x) => `${X.RANKS[x.r]} ${X.pct(x.pr)}`).join(', ')}; tẩy giúp bài ${X.pct(g.helps)} (đếm lá: ${X.pct(g.helpsBase)})`;
     };
-    const opps = a.oppInfo.map((o) => `<span class="opp">• <b>${o.name}</b> (ngửa ${o.ups.map(cardTxt).join(' ')}): hơn bạn <span class="n">${X.pct(o.beat)}</span> số lần${o.beat > 0 ? `, hay nhất là bằng ${X.CAT_NAMES[o.topCat]}` : ''}${guessTxt(o.guess)}</span>`).join('');
+    // cùng con số với dự đoán trên bàn (có thêm dấu vết xào bài) khi đang bật
+    const guessOf = (o) => {
+      const s = ui.pred && ui.pred.seats[o.id];
+      return s && s.hole ? `. Đoán tẩy: ${s.hole.top.slice(0, 2).map((x) => `${X.RANKS[x.rank]} ${X.pct(x.p)}`).join(', ')}; tẩy giúp bài ${X.pct(s.hole.helps)}${o.guess ? ` (đếm lá: ${X.pct(o.guess.helpsBase)})` : ''}` : guessTxt(o.guess);
+    };
+    const opps = a.oppInfo.map((o) => `<span class="opp">• <b>${o.name}</b> (ngửa ${o.ups.map(cardTxt).join(' ')}): hơn bạn <span class="n">${X.pct(o.beat)}</span> số lần${o.beat > 0 ? `, hay nhất là bằng ${X.CAT_NAMES[o.topCat]}` : ''}${guessOf(o)}</span>`).join('');
     const diff = a.read ? a.equity - a.equityFlat : 0;
     const readLine = !a.read ? '' : `<li><b>Cách cược nói gì.</b> Chỉ nhìn lá ngửa thì bạn thắng <span class="n">${X.pct(a.equityFlat)}</span>. ${Math.abs(diff) < 0.03
       ? 'Cách cược ván này chưa nói thêm gì đáng kể, con số gần như giữ nguyên.'
@@ -1621,6 +1688,39 @@ details.why[open] summary::before { content: "▾ "; }
       <li><b>Kết luận: ${ACTION_LABEL[a.advice]}.</b> ${a.why}</li>
       <li><b>Chưa tính:</b> ${a.read ? 'tiền cược các vòng sau. Phần đọc cách cược dựa trên thói quen của các máy trong game; người thật có thể cược khác' : 'kiểu chơi đối thủ (ai tố mạnh thường có bài hơn mức ngẫu nhiên), tiền cược các vòng sau'}.${shuffleNote}</li>
     </ol></details>`;
+  }
+
+  /* ---------- Dự đoán lá tẩy và lá sắp rút ---------- */
+  // Tính lại sau mỗi hành động, từ vòng tố đầu (3 lá). Chỉ dùng những gì bạn đã thấy, nên chờ bạn xem xong lá úp.
+  function updatePred() {
+    const me = game.players[0];
+    const ready = fx.predict !== 'off' && window.XitoPredict && (game.phase === 'betting' || game.phase === 'between') && game.street >= 3 &&
+      !ui.busy && !ui.shuffling && !ui.squeezing && !ui.toSqueeze.size && ui.holeSeen && !me.out && ui.dealPos === game.dealLog.length;
+    if (!ready) { ui.pred = null; ui.predSig = ''; return; }
+    const sig = `${game.handNo}:${game.dealLog.length}:${game.events.length}`;
+    if (sig === ui.predSig) return;
+    ui.predSig = sig;
+    try { ui.pred = window.XitoPredict.predict(game, 0); } catch (e) { ui.pred = null; }
+  }
+  const predList = (top, cls, n = 3) => top.slice(0, n).map((o) => `<span class="g1"><i class="mc ${cls}">${X.RANKS[o.rank]}</i><b>${X.pct(o.p)}</b></span>`).join('');
+  function renderPred() {
+    const el = $('pred'), P = ui && ui.pred;
+    let h;
+    if (fx.predict === 'off') h = '<p class="idle">Đang tắt. Bật lại trong Cài đặt → Dự đoán lá bài.</p>';
+    else if (!P) h = `<p class="idle">${game.phase === 'done' ? 'Ván đã xong.' : 'Hiện từ vòng tố đầu, sau khi bạn đã xem lá úp.'}</p>`;
+    else {
+      const rows = game.live().slice().sort((a, b) => (a.human ? -1 : b.human ? 1 : 0)).map((p) => {
+        const s = P.seats[p.id]; if (!s) return '';
+        const hole = s.hole ? `${predList(s.hole.top, '')}<small>giúp bài ${X.pct(s.hole.helps)}</small>` : '<small>bạn đã biết</small>';
+        const next = s.next ? `${predList(s.next.top, 'next')}<small>rút thứ ${s.next.turn} · ${s.hole ? `trùng lá ngửa ${X.pct(s.next.pair)}` : `lên hạng ${X.pct(s.next.better)}`}</small>` : '<small>đã đủ 5 lá</small>';
+        return `<tr><td>${p.name}</td><td>${hole}</td><td>${next}</td></tr>`;
+      }).join('');
+      const M = window.XitoPredictData && window.XitoPredictData.measured, pc = (x) => X.pct(x);
+      const acc = M ? ` Đo trên ${fmt(M.hands)} ván ở bàn 4 người: số đứng đầu của lá tẩy đúng ${pc(M.hole[0][1])} ở lá 3, ${pc(M.hole[1][1])} ở lá 4, ${pc(M.hole[2][1])} ở lá 5; của lá sắp rút đúng ${pc(M.next[0][1])}–${pc(M.next[1][1])}, chỉ hơn đếm lá (${pc(M.next[0][2])}–${pc(M.next[1][2])}) một chút.` : '';
+      h = `<table class="pred-t"><thead><tr><th>Nhà</th><th>Lá tẩy</th><th>Lá sắp rút</th></tr></thead><tbody>${rows}</tbody></table>
+        <p class="foot-note">Lá tẩy đoán từ đếm lá${P.traced ? ', cách họ cược và dấu vết xào bài từ ván trước' : ' và cách họ cược'}. Lá sắp rút đoán từ đếm lá${P.traced ? ' và dấu vết xào bài' : ''}, tính như từ giờ không ai bỏ thêm.${acc}</p>`;
+    }
+    if (el.dataset.h !== h) { el.dataset.h = h; el.innerHTML = h; }
   }
 
   /* ---------- Ghi nhớ ván trước ---------- */
@@ -2045,6 +2145,7 @@ details.why[open] summary::before { content: "▾ "; }
     f.squeeze.value = fx.squeeze;
     f.speed.value = fx.speed;
     f.dealer.value = fx.dealer;
+    f.predict.value = fx.predict;
   }
   function toggleSettings(open) {
     $('settings').hidden = !open;
@@ -2089,8 +2190,9 @@ details.why[open] summary::before { content: "▾ "; }
       if (game) game.shuffleMode = cfg.shuffle;
       renderMemory();
     }
-    if (e.target.name === 'squeeze' || e.target.name === 'speed' || e.target.name === 'dealer') {
+    if (e.target.name === 'squeeze' || e.target.name === 'speed' || e.target.name === 'dealer' || e.target.name === 'predict') {
       fx[e.target.name] = e.target.value;
+      if (e.target.name === 'predict' && game) { ui.predSig = ''; render(); }
       if (e.target.name === 'dealer') S.setPeople(fx.dealer);
       store.set('fx', fx);
       applyFxVars();

@@ -47,6 +47,7 @@ Với Apple ID miễn phí, app hết hạn sau 7 ngày, chỉ cần cài lại 
 | `assets/players/` | Ảnh ba người chơi ngồi sẵn trên ghế, đã tách nền, mỗi người chụp đúng hướng ngồi của ghế mình (Chị Tư và Bác Sáu ở hai góc bàn, Anh Ba ở đầu bàn). Mỗi người hai lớp: lớp trên bàn (thân, tay) và lớp `-low` dưới gầm bàn (chân, ghế) để cái bàn 3D che đúng chỗ. Ảnh do AI tạo, không phải người thật |
 | `xito-sim.js`, `xito-lab-data.js` | Mô phỏng 1 triệu ván và dữ liệu kinh nghiệm |
 | `sim/run-tay.js`, `xito-tay-data.js` | Đo cách đoán lá tẩy: cho các máy chơi ván có cược thật rồi thống kê lá tẩy theo lá ngửa, cách cược và kiểu xào bài; kèm lời lỗ của từng ghế và các phiên chơi dài ở bàn 4 người (bàn có Anh Ba). Chạy lại bằng `node sim/run-tay.js` (khoảng một giờ trên máy 4 nhân) |
+| `xito-predict.js`, `xito-predict-data.js`, `sim/run-predict.js` | Dự đoán lá tẩy của đối thủ và lá sắp rút của từng nhà, chỉ từ những gì bạn nhìn thấy: đếm lá, cách cược, và dấu vết xào bài từ ván trước. Trọng số khớp bằng mô phỏng, kèm độ chính xác đo được; chạy lại bằng `node sim/run-predict.js` (khoảng một phút) |
 | `index.html` | Giao diện (dùng chung cho web, PWA và app) |
 | `scripts/build-web.mjs` | Đóng gói vào `www/` (font offline, manifest, service worker) |
 | `scripts/make-icons.mjs` | Vẽ icon và màn hình khởi động |
